@@ -11,6 +11,10 @@ export interface Project {
   description: string;
   tech_stack: string;
   tech_list?: string[];
+  challenge?: string;
+  architecture_details?: string;
+  impact_results?: string;
+  system_flow?: string;
   image_url?: string;
   github_url?: string;
   live_url?: string;
