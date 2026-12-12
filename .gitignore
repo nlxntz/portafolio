@@ -26,6 +26,9 @@ frontend/dist/
 frontend/.angular/
 frontend/.vscode/
 
+# Claude Code (local worktrees and session files)
+.claude/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
