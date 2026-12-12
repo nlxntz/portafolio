@@ -40,6 +40,8 @@ class ProjectModel extends Model
 
     // Reglas de validación
     protected $validationRules = [
+        // Required by CodeIgniter 4.7 for the {id} placeholder used in is_unique.
+        'id'       => 'permit_empty|is_natural_no_zero',
         'title'    => 'required|min_length[3]|max_length[200]',
         'slug'     => 'required|min_length[3]|max_length[200]|is_unique[projects.slug,id,{id}]',
         'category' => 'permit_empty|max_length[100]',

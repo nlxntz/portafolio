@@ -107,6 +107,9 @@ class ProjectController extends ResourceController
         }
 
         $input = $this->request->getJSON(true) ?? $this->request->getRawInput();
+        // Fills the {id} placeholder of the is_unique slug rule so a project can keep
+        // its own slug; 'id' is not an allowed field, so it is never written.
+        $input['id'] = (int) $id;
 
         if (!$projectModel->update($id, $input)) {
             return $this->failValidationErrors($projectModel->errors());
