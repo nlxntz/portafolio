@@ -66,17 +66,35 @@ docker compose exec backend php spark db:seed PortfolioSeeder
 
 ---
 
-## 🔑 Credenciales del Panel Administrativo (CMS)
+## 🔐 Configuración (`backend/.env`)
 
-* **Ruta de acceso:** `http://localhost:4200/admin/login`
-* **Usuario:** `admin` (o `lintznicolas2@gmail.com`)
-* **Contraseña inicial:** `Admin@2026!`
+Copia la plantilla y completa los valores antes de sembrar la base de datos:
+
+```bash
+cp backend/env backend/.env
+```
+
+| Variable | Descripción |
+|---|---|
+| `JWT_SECRET_KEY` | **Obligatoria**, mínimo 32 caracteres. Genera una con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`. Sin ella la API no emite tokens. |
+| `JWT_TIME_TO_LIVE` | Duración del token en segundos (por defecto `3600`). |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma (por defecto `http://localhost:4200`). |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Usuario del CMS que crea `PortfolioSeeder`. La contraseña debe tener al menos 12 caracteres. |
+
+El panel administrativo está en `http://localhost:4200/admin/login` y se accede con el usuario definido en esas variables. **Nunca subas `backend/.env` al repositorio.**
+
+### Límites de solicitudes
+
+* `POST /api/auth/login`: 5 intentos por minuto por IP.
+* `POST /api/contact`: 3 mensajes cada 10 minutos por IP.
+
+Al superar el límite la API responde `429 Too Many Requests` con la cabecera `Retry-After`.
 
 ---
 
 ## 🗄️ Conexión con DBeaver
 
-Para gestionar la base de datos visualmente desde DBeaver:
+Para gestionar la base de datos visualmente desde DBeaver (valores de desarrollo definidos en `docker-compose.yml`):
 
 * **Host:** `localhost`
 * **Puerto:** `3306`
