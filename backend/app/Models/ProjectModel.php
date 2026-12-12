@@ -47,20 +47,29 @@ class ProjectModel extends Model
         'category' => 'permit_empty|max_length[100]',
     ];
 
-    /**
-     * Obtener proyectos con su lista de tecnologías procesada como array
-     */
-    public function getProjectsWithTechList(bool $onlyFeatured = false): array
-    {
-        $builder = $this->orderBy('sort_order', 'ASC')->orderBy('created_at', 'DESC');
-        if ($onlyFeatured) {
-            $builder->where('is_featured', 1);
-        }
-        $projects = $builder->findAll();
+    // Every read exposes `tech_list` (array) next to the stored comma-separated `tech_stack`.
+    protected $afterFind = ['addTechList'];
 
-        return array_map(function ($project) {
-            $project['tech_list'] = array_values(array_filter(array_map('trim', explode(',', $project['tech_stack'] ?? ''))));
-            return $project;
-        }, $projects);
+    /**
+     * @param array{data: array|null, singleton: bool} $event
+     */
+    protected function addTechList(array $event): array
+    {
+        if (empty($event['data'])) {
+            return $event;
+        }
+
+        $event['data'] = $event['singleton']
+            ? $this->withTechList($event['data'])
+            : array_map(fn (array $project): array => $this->withTechList($project), $event['data']);
+
+        return $event;
+    }
+
+    private function withTechList(array $project): array
+    {
+        $project['tech_list'] = array_values(array_filter(array_map('trim', explode(',', $project['tech_stack'] ?? ''))));
+
+        return $project;
     }
 }
