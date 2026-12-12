@@ -24,6 +24,8 @@ class UserModel extends Model
 
     // Reglas de validación
     protected $validationRules = [
+        // Required by CodeIgniter 4.7 for the {id} placeholder used in is_unique.
+        'id'       => 'permit_empty|is_natural_no_zero',
         'username' => 'required|alpha_numeric_space|min_length[3]|max_length[100]|is_unique[users.username,id,{id}]',
         'email'    => 'required|valid_email|is_unique[users.email,id,{id}]',
     ];

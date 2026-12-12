@@ -39,6 +39,12 @@ class AddCaseStudyFieldsToProjects extends Migration
 
     public function down()
     {
-        $this->forge->dropColumn('projects', ['challenge', 'architecture_details', 'impact_results', 'system_flow']);
+        // Plain ALTER TABLE works on MySQL and SQLite >= 3.35. Forge::dropColumn on
+        // SQLite rebuilds the table and fails on the UNIQUE index of `slug`.
+        $table = $this->db->prefixTable('projects');
+
+        foreach (['system_flow', 'impact_results', 'architecture_details', 'challenge'] as $column) {
+            $this->db->query("ALTER TABLE {$table} DROP COLUMN {$column}");
+        }
     }
 }

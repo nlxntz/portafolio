@@ -3,11 +3,17 @@
 namespace App\Database\Seeds;
 
 use CodeIgniter\Database\Seeder;
+use RuntimeException;
 
 class PortfolioSeeder extends Seeder
 {
+    private const MIN_ADMIN_PASSWORD_LENGTH = 12;
+
     public function run()
     {
+        // Read and validate before truncating, so a bad config never leaves the table empty.
+        $admin = $this->adminCredentialsFromEnv();
+
         // -------------------------------------------------------------
         // SEED: USUARIO ADMINISTRADOR
         // -------------------------------------------------------------
@@ -15,9 +21,9 @@ class PortfolioSeeder extends Seeder
         $userModel->truncate();
 
         $userModel->insert([
-            'username'      => 'admin',
-            'email'         => 'lintznicolas2@gmail.com',
-            'password_hash' => password_hash('Admin@2026!', PASSWORD_BCRYPT),
+            'username'      => $admin['username'],
+            'email'         => $admin['email'],
+            'password_hash' => password_hash($admin['password'], PASSWORD_BCRYPT),
             'created_at'    => date('Y-m-d H:i:s'),
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
@@ -108,5 +114,30 @@ class PortfolioSeeder extends Seeder
         ];
 
         $projectModel->insertBatch($projects);
+    }
+
+    /**
+     * Admin credentials come from the environment so they never live in the repository.
+     *
+     * @return array{username: string, email: string, password: string}
+     */
+    private function adminCredentialsFromEnv(): array
+    {
+        $username = trim((string) env('ADMIN_USERNAME', 'admin'));
+        $email    = trim((string) env('ADMIN_EMAIL', ''));
+        $password = (string) env('ADMIN_PASSWORD', '');
+
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new RuntimeException('Set a valid ADMIN_EMAIL in backend/.env before running PortfolioSeeder.');
+        }
+
+        if (strlen($password) < self::MIN_ADMIN_PASSWORD_LENGTH) {
+            throw new RuntimeException(sprintf(
+                'Set ADMIN_PASSWORD (at least %d characters) in backend/.env before running PortfolioSeeder.',
+                self::MIN_ADMIN_PASSWORD_LENGTH,
+            ));
+        }
+
+        return ['username' => $username, 'email' => $email, 'password' => $password];
     }
 }

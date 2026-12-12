@@ -199,4 +199,18 @@ class App extends BaseConfig
      * @see http://www.w3.org/TR/CSP/
      */
     public bool $CSPEnabled = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        // Behind the Nginx container every request comes from the proxy's IP, which
+        // would make rate limiting shared by all visitors. Trust X-Real-IP (set by
+        // our Nginx, never appended to) only from the listed proxy addresses/subnets.
+        $trustedProxies = array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXY_CIDRS', ''))));
+
+        foreach ($trustedProxies as $proxy) {
+            $this->proxyIPs[$proxy] = 'X-Real-IP';
+        }
+    }
 }

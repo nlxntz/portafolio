@@ -1,4 +1,5 @@
-FROM php:8.3-apache
+# Stage "base": PHP + Apache runtime. Development mounts the source over it.
+FROM php:8.3-apache AS base
 
 # Habilitar mod_rewrite de Apache para URLs amigables de CodeIgniter 4
 RUN a2enmod rewrite headers
@@ -36,3 +37,13 @@ RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/Allo
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
+
+# Stage "production": self-contained image with the code and only runtime dependencies.
+FROM base AS production
+ENV CI_ENVIRONMENT=production
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+COPY . .
+RUN rm -f .env \
+    && mkdir -p public/uploads/projects \
+    && chown -R www-data:www-data writable public/uploads
