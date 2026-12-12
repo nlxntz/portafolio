@@ -1,0 +1,210 @@
+<!-- ========================================================================= -->
+<!-- CATÁLOGO DE PROYECTOS CON BUSCADOR INTERACTIVO -->
+<!-- ========================================================================= -->
+<section id="projects" class="py-28 bg-dark-900/60 border-t border-white/5 relative">
+  <div class="max-w-6xl mx-auto px-6">
+    
+    <div class="text-center mb-10">
+      <span class="text-xs font-semibold uppercase tracking-widest text-purple-400 font-mono">Portafolio</span>
+      <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Proyectos</h2>
+      <p class="text-sm text-gray-400 mt-2 max-w-xl mx-auto">
+        Sistemas construidos con arquitectura robusta, rendimiento optimizado y código limpio.
+      </p>
+
+      <!-- Barra de Búsqueda Interactiva en tiempo real -->
+      <div class="max-w-md mx-auto mt-6 relative">
+        <input
+          type="text"
+          [value]="searchQuery()"
+          (input)="onSearchChange($event)"
+          placeholder="Buscar por tecnología o palabra clave (ej: Angular, MySQL, Hospital)..."
+          class="w-full pl-11 pr-4 py-2.5 rounded-full bg-dark-950 border border-white/10 text-white placeholder-gray-500 text-xs focus:outline-none focus:border-purple-500 transition-colors shadow-inner">
+        <svg class="w-4 h-4 text-gray-500 absolute left-4 top-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        @if (searchQuery()) {
+          <button (click)="searchQuery.set('')" class="absolute right-4 top-2.5 text-xs text-gray-400 hover:text-white">✕</button>
+        }
+      </div>
+
+      <!-- Filtros por categoría -->
+      <div class="flex flex-wrap justify-center gap-2 mt-5">
+        @for (cat of categories; track cat.id) {
+          <button
+            (click)="setCategory(cat.id)"
+            [class]="activeCategory() === cat.id
+              ? 'bg-brand-purple text-white shadow-glow-purple border-brand-purple'
+              : 'bg-white/5 text-gray-400 hover:text-white border-white/10 hover:border-white/20'"
+            class="px-4 py-2 rounded-full text-xs font-medium border transition-all">
+            {{ cat.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Grid de Proyectos -->
+    @if (isLoadingProjects()) {
+      <div class="flex items-center justify-center py-24 text-gray-500 gap-3">
+        <div class="w-6 h-6 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+        <span>Cargando proyectos desde la API...</span>
+      </div>
+    } @else {
+      <div class="grid sm:grid-cols-2 lg:grid-cols-2 gap-6">
+        @for (project of filteredProjects(); track project.id) {
+          <div
+            (mousemove)="onCardMouseMove($event)"
+            class="project-card p-7 flex flex-col justify-between group">
+            <div class="space-y-4 relative z-10">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-mono text-purple-400 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20">
+                  {{ project.category }}
+                </span>
+                @if (project.github_url) {
+                  <a [href]="project.github_url" target="_blank" class="text-gray-500 hover:text-purple-400 transition-colors">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.373 0 12c0 5.303 3.438 9.8 8.205 11.387.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.73.083-.73 1.205.085 1.838 1.237 1.838 1.237 1.07 1.835 2.807 1.305 3.492.997.108-.775.418-1.305.762-1.605-2.665-.303-5.466-1.332-5.466-5.93 0-1.31.467-2.38 1.235-3.22-.123-.303-.536-1.523.117-3.176 0 0 1.008-.322 3.3 1.23a11.48 11.48 0 0 1 3-.404c1.02.005 2.045.137 3 .404 2.29-1.552 3.296-1.23 3.296-1.23.655 1.653.242 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.803 5.625-5.475 5.922.43.372.823 1.103.823 2.222 0 1.605-.015 2.897-.015 3.293 0 .322.216.694.825.576C20.565 21.796 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+                  </a>
+                }
+              </div>
+
+              <h3 class="text-xl font-bold text-white group-hover:text-purple-300 transition-colors">
+                {{ project.title }}
+              </h3>
+
+              <p class="text-sm text-gray-400 leading-relaxed">
+                {{ project.summary || project.description }}
+              </p>
+
+              <!-- Tags de tecnologías -->
+              <div class="flex flex-wrap gap-1.5 pt-2">
+                @for (tech of project.tech_list; track tech) {
+                  <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-white/5 text-gray-300 border border-white/10">
+                    {{ tech }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <!-- Footer de la tarjeta -->
+            <div class="pt-6 mt-6 border-t border-white/5 flex items-center justify-between relative z-10">
+              <button
+                (click)="openProjectModal(project)"
+                class="text-xs font-semibold text-purple-400 hover:text-purple-300 flex items-center gap-1.5 transition-colors">
+                Ver caso de estudio
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+              </button>
+
+              @if (project.github_url) {
+                <a [href]="project.github_url" target="_blank" class="text-xs text-gray-500 hover:text-white transition-colors">
+                  Repo en GitHub ↗
+                </a>
+              }
+            </div>
+          </div>
+        } @empty {
+          <div class="col-span-full text-center py-16 text-gray-500">
+            No se encontraron proyectos con ese criterio de búsqueda.
+          </div>
+        }
+      </div>
+    }
+
+  </div>
+</section>
+
+<!-- ========================================================================= -->
+<!-- MODAL DE DETALLE DE CASO DE ESTUDIO -->
+<!-- ========================================================================= -->
+@if (selectedProject()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-950/85 backdrop-blur-md animate-fade-in"
+       (click)="closeProjectModal()">
+    <div class="card-glow max-w-3xl w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto border-purple-500/40 shadow-glow-purple"
+         (click)="$event.stopPropagation()">
+      
+      <!-- Header del Modal -->
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
+        <div>
+          <span class="text-xs font-mono text-purple-400 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20">
+            {{ selectedProject()?.category }}
+          </span>
+          <h3 class="text-2xl sm:text-3xl font-bold text-white mt-2">{{ selectedProject()?.title }}</h3>
+          <p class="text-sm text-gray-400 mt-1">{{ selectedProject()?.summary }}</p>
+        </div>
+        <button (click)="closeProjectModal()" aria-label="Cerrar modal"
+                class="text-gray-400 hover:text-white p-2 rounded-xl bg-white/5 border border-white/10 shrink-0 cursor-pointer hover:border-purple-500/50 transition-all">
+          ✕
+        </button>
+      </div>
+
+      <!-- Flujo / Diagrama de Arquitectura -->
+      @if (selectedProject()?.system_flow) {
+        <div class="p-3.5 rounded-xl bg-dark-900/90 border border-purple-500/30 flex items-center gap-3">
+          <span class="text-xs font-mono text-purple-400 shrink-0 flex items-center gap-1.5">
+            <span>🔀</span> Arquitectura:
+          </span>
+          <code class="text-xs font-mono text-emerald-300 overflow-x-auto whitespace-nowrap">{{ selectedProject()?.system_flow }}</code>
+        </div>
+      }
+
+      <!-- 3 Dimensiones de Ingeniería de Software -->
+      <div class="space-y-4">
+        <!-- El Desafío -->
+        <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5 space-y-1.5">
+          <h4 class="text-xs font-bold uppercase text-amber-400 font-mono tracking-wider flex items-center gap-2">
+            <span>🎯</span> El Desafío / Problema
+          </h4>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            {{ selectedProject()?.challenge || selectedProject()?.description }}
+          </p>
+        </div>
+
+        <!-- Arquitectura & Solución -->
+        <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5 space-y-1.5">
+          <h4 class="text-xs font-bold uppercase text-indigo-400 font-mono tracking-wider flex items-center gap-2">
+            <span>⚙️</span> Arquitectura & Solución Técnica
+          </h4>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            {{ selectedProject()?.architecture_details || selectedProject()?.description }}
+          </p>
+        </div>
+
+        <!-- Impacto y Resultados -->
+        <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5 space-y-1.5">
+          <h4 class="text-xs font-bold uppercase text-emerald-400 font-mono tracking-wider flex items-center gap-2">
+            <span>📈</span> Impacto & Resultados Clave
+          </h4>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            {{ selectedProject()?.impact_results || 'Implementación completa con buenas prácticas, modularidad y alta confiabilidad.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Stack de Tecnologías Involucradas -->
+      <div class="space-y-2 pt-2">
+        <h4 class="text-xs font-bold uppercase text-gray-400 font-mono tracking-wider">Tecnologías involucradas</h4>
+        <div class="flex flex-wrap gap-2">
+          @for (tech of selectedProject()?.tech_list; track tech) {
+            <span class="text-xs font-mono px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300">
+              {{ tech }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <!-- Footer del Modal -->
+      <div class="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+        <span class="text-xs text-gray-500 font-mono hidden sm:inline">Docker ready • Clean Architecture</span>
+        <div class="flex items-center gap-3 ml-auto">
+          <button (click)="closeProjectModal()" class="px-5 py-2.5 rounded-full text-xs font-medium text-gray-400 hover:text-white cursor-pointer">
+            Cerrar
+          </button>
+          @if (selectedProject()?.github_url) {
+            <a [href]="selectedProject()?.github_url" target="_blank" class="px-6 py-2.5 rounded-full text-xs font-semibold bg-brand-purple text-white shadow-glow-purple hover:bg-purple-500 transition-all flex items-center gap-2">
+              <span>Ver Repositorio</span>
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
