@@ -4,8 +4,6 @@ namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
 use App\Models\UserModel;
-use Firebase\JWT\JWT;
-use Exception;
 
 class AuthController extends ResourceController
 {
@@ -40,22 +38,12 @@ class AuthController extends ResourceController
             return $this->failUnauthorized('Credenciales incorrectas.');
         }
 
-        $secretKey = env('JWT_SECRET_KEY', 'default_secret_key_change_me');
-        $ttl = (int) env('JWT_TIME_TO_LIVE', 86400);
-        $issuedAt = time();
-        $expire = $issuedAt + $ttl;
-
-        $payload = [
-            'iss' => base_url(),
-            'aud' => base_url(),
-            'iat' => $issuedAt,
-            'exp' => $expire,
-            'uid' => $user['id'],
+        $jwt = service('jwt');
+        $token = $jwt->issue([
+            'uid'      => $user['id'],
             'username' => $user['username'],
-            'email' => $user['email'],
-        ];
-
-        $token = JWT::encode($payload, $secretKey, 'HS256');
+            'email'    => $user['email'],
+        ]);
 
         return $this->respond([
             'status'  => 'success',
@@ -66,7 +54,7 @@ class AuthController extends ResourceController
                 'username' => $user['username'],
                 'email'    => $user['email'],
             ],
-            'expires_in' => $ttl,
+            'expires_in' => $jwt->ttl(),
         ]);
     }
 

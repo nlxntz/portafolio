@@ -2,6 +2,7 @@
 
 namespace Config;
 
+use App\Libraries\JwtService;
 use CodeIgniter\Config\BaseService;
 
 /**
@@ -29,4 +30,16 @@ class Services extends BaseService
      *     return new \CodeIgniter\Example();
      * }
      */
+
+    /**
+     * JWT issuer/verifier configured from JWT_SECRET_KEY and JWT_TIME_TO_LIVE.
+     */
+    public static function jwt(bool $getShared = true): JwtService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('jwt');
+        }
+
+        return JwtService::fromEnv();
+    }
 }
