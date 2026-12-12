@@ -4,7 +4,7 @@ namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
 use App\Models\MessageModel;
-use Config\Services;
+use Config\Email as EmailConfig;
 
 class ContactController extends ResourceController
 {
@@ -44,23 +44,32 @@ class ContactController extends ResourceController
     }
 
     /**
-     * Enviar notificación por email al propietario del portafolio
+     * Notify the portfolio owner by email. The message is already stored, so a
+     * delivery problem is logged and never turns the visitor's request into an error.
      */
-    private function sendEmailNotification(array $data)
+    private function sendEmailNotification(array $data): void
     {
-        try {
-            $email = Services::email();
+        $recipient   = trim((string) env('CONTACT_NOTIFICATION_EMAIL', ''));
+        $emailConfig = config(EmailConfig::class);
 
-            $smtpUser = env('email.SMTPUser', 'lintznicolas2@gmail.com');
-            $toEmail  = env('CONTACT_NOTIFICATION_EMAIL', 'lintznicolas2@gmail.com');
+        if ($recipient === '' || $emailConfig->protocol !== 'smtp' || $emailConfig->SMTPHost === '') {
+            log_message('info', 'Contact email notification skipped: set CONTACT_NOTIFICATION_EMAIL, email.protocol = smtp and email.SMTPHost to enable it.');
+
+            return;
+        }
+
+        try {
+            $email = service('email');
 
             $name    = esc($data['name'] ?? 'Visitante');
-            $sender  = esc($data['email'] ?? 'no-reply@portafolio.local');
+            $sender  = esc($data['email'] ?? '');
             $subject = esc($data['subject'] ?? 'Nuevo mensaje de contacto en tu Portafolio');
             $body    = nl2br(esc($data['message'] ?? ''));
 
-            $email->setFrom($smtpUser, "Portafolio — {$name}");
-            $email->setTo($toEmail);
+            $fromEmail = $emailConfig->fromEmail !== '' ? $emailConfig->fromEmail : $emailConfig->SMTPUser;
+
+            $email->setFrom($fromEmail, "Portafolio — {$name}");
+            $email->setTo($recipient);
             $email->setReplyTo($sender, $name);
             $email->setSubject("📩 [Portafolio] {$subject} — de {$name}");
 
@@ -84,10 +93,13 @@ class ContactController extends ResourceController
             $email->setMessage($htmlMessage);
             $email->setMailType('html');
 
-            // Enviamos de forma asíncrona / silenciosa
-            @$email->send(false);
+            if (! $email->send(false)) {
+                log_message('error', 'Contact email notification failed: {debug}', [
+                    'debug' => $email->printDebugger(['headers']),
+                ]);
+            }
         } catch (\Throwable $e) {
-            log_message('error', 'Error al enviar email de contacto: ' . $e->getMessage());
+            log_message('error', 'Contact email notification failed: {message}', ['message' => $e->getMessage()]);
         }
     }
 

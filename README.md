@@ -80,6 +80,7 @@ cp backend/env backend/.env
 | `JWT_TIME_TO_LIVE` | Duración del token en segundos (por defecto `3600`). |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma (por defecto `http://localhost:4200`). |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Usuario del CMS que crea `PortfolioSeeder`. La contraseña debe tener al menos 12 caracteres. |
+| `CONTACT_NOTIFICATION_EMAIL` + `email.*` | Opcional. Correo que recibe los avisos del formulario de contacto y la configuración SMTP (`email.protocol = smtp`, `email.SMTPHost`, `email.SMTPPort`, `email.SMTPUser`, `email.SMTPPass`). Sin esto los mensajes igual se guardan y se ven en el CMS. Con Gmail usa una *contraseña de aplicación*. |
 
 El panel administrativo está en `http://localhost:4200/admin/login` y se accede con el usuario definido en esas variables. **Nunca subas `backend/.env` al repositorio.**
 

@@ -32,6 +32,7 @@ class MessageModel extends Model
     protected $validationRules = [
         'name'    => 'required|min_length[2]|max_length[150]',
         'email'   => 'required|valid_email|max_length[150]',
+        'subject' => 'permit_empty|max_length[200]',
         'message' => 'required|min_length[5]|max_length[5000]',
     ];
 }
