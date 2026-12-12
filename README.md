@@ -45,7 +45,7 @@ docker compose up -d --build
 ```
 
 Esto iniciará:
-* **MySQL 8**: Puerto `3306`
+* **MySQL 8**: Puerto `3306` (solo accesible desde tu máquina)
 * **Backend API (CodeIgniter 4)**: `http://localhost:8080`
 * **Frontend (Angular)**: `http://localhost:4200`
 
@@ -90,6 +90,24 @@ El panel administrativo está en `http://localhost:4200/admin/login` y se accede
 * `POST /api/contact`: 3 mensajes cada 10 minutos por IP.
 
 Al superar el límite la API responde `429 Too Many Requests` con la cabecera `Retry-After`.
+
+---
+
+## 🌐 Despliegue en producción
+
+`docker-compose.prod.yml` levanta tres servicios: MySQL, la API (imagen con el código incluido, `CI_ENVIRONMENT=production`, sin dependencias de desarrollo) y **Nginx**, que sirve el build de Angular y hace de proxy de `/api` y `/uploads` hacia la API. Solo Nginx publica un puerto; MySQL y la API quedan dentro de la red interna de Docker.
+
+```bash
+cp .env.example .env          # completa contraseñas, JWT_SECRET_KEY, APP_BASE_URL y admin
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+docker compose -f docker-compose.prod.yml exec backend php spark migrate
+docker compose -f docker-compose.prod.yml exec backend php spark db:seed PortfolioSeeder
+```
+
+* En producción el frontend llama a `/api` en el mismo dominio (`src/environments/environment.ts`); en desarrollo usa `http://localhost:8080/api` (`environment.development.ts`).
+* Compose se niega a arrancar si falta un secreto obligatorio (`MYSQL_PASSWORD`, `JWT_SECRET_KEY`, `APP_BASE_URL`...).
+* La API confía en la cabecera `X-Real-IP` solo cuando viene de Nginx (`TRUSTED_PROXY_CIDRS`), para que el límite de solicitudes sea por visitante.
+* HTTPS no está incluido: ponlo delante con tu proveedor o un proxy (Caddy, Traefik, Cloudflare).
 
 ---
 
