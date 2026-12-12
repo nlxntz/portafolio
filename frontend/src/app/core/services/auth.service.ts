@@ -25,7 +25,7 @@ export class AuthService {
 
   // Reactividad moderna con Signals
   currentUser = signal<User | null>(this.getStoredUser());
-  isAuthenticated = signal<boolean>(!!this.getToken());
+  isAuthenticated = signal<boolean>(this.hasValidToken());
 
   constructor(private http: HttpClient) {}
 
@@ -53,8 +53,40 @@ export class AuthService {
     return localStorage.getItem(this.tokenKey);
   }
 
+  /** True only for a stored token that has not expired; clears an expired session. */
   isLoggedIn(): boolean {
-    return !!this.getToken();
+    if (this.hasValidToken()) {
+      return true;
+    }
+
+    if (this.getToken()) {
+      this.logout();
+    }
+    return false;
+  }
+
+  private hasValidToken(): boolean {
+    const token = this.getToken();
+    if (!token) return false;
+
+    const expiresAt = this.readExpiration(token);
+    return expiresAt !== null && expiresAt * 1000 > Date.now();
+  }
+
+  /**
+   * Reads the `exp` claim (seconds since epoch) without verifying the signature:
+   * the backend still verifies every request, this only avoids using a dead session.
+   */
+  private readExpiration(token: string): number | null {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+
+    try {
+      const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof json.exp === 'number' ? json.exp : null;
+    } catch {
+      return null;
+    }
   }
 
   private getStoredUser(): User | null {
