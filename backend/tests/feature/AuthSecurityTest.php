@@ -96,6 +96,16 @@ final class AuthSecurityTest extends CIUnitTestCase
             ->assertStatus(200);
     }
 
+    public function testMeReturnsTheAuthenticatedUser(): void
+    {
+        $token = service('jwt')->issue(['uid' => 1, 'username' => 'admin', 'email' => 'admin@example.com']);
+
+        $result = $this->withHeaders(['Authorization' => 'Bearer ' . $token])->get('api/auth/me');
+
+        $result->assertStatus(200);
+        $this->assertSame('admin', json_decode($result->getJSON(), true)['user']['username']);
+    }
+
     public function testPreflightFromAllowedOriginIsAccepted(): void
     {
         $result = $this->withHeaders([

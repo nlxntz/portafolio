@@ -14,6 +14,9 @@ class JwtAuthFilter implements FilterInterface
 
     public function before(RequestInterface $request, $arguments = null)
     {
+        // Never let a previous request's user survive into this one.
+        service('authContext')->setUser(null);
+
         $rawHeader = $this->readAuthorizationHeader($request);
 
         if ($rawHeader === '') {
@@ -25,7 +28,7 @@ class JwtAuthFilter implements FilterInterface
         }
 
         try {
-            $request->user = service('jwt')->decode($matches[1]);
+            service('authContext')->setUser(service('jwt')->decode($matches[1]));
         } catch (Throwable $e) {
             // The library message tells an attacker why a forged token failed: keep it in the log only.
             log_message('notice', 'Rejected JWT: {message}', ['message' => $e->getMessage()]);

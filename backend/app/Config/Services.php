@@ -2,6 +2,7 @@
 
 namespace Config;
 
+use App\Libraries\AuthContext;
 use App\Libraries\JwtService;
 use CodeIgniter\Config\BaseService;
 
@@ -41,5 +42,17 @@ class Services extends BaseService
         }
 
         return JwtService::fromEnv();
+    }
+
+    /**
+     * The authenticated admin of the current request, set by JwtAuthFilter.
+     */
+    public static function authContext(bool $getShared = true): AuthContext
+    {
+        if ($getShared) {
+            return static::getSharedInstance('authContext');
+        }
+
+        return new AuthContext();
     }
 }

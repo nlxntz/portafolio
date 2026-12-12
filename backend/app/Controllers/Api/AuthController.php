@@ -60,7 +60,7 @@ class AuthController extends ResourceController
 
     public function me()
     {
-        $userPayload = $this->request->user ?? null;
+        $userPayload = service('authContext')->user();
         if (!$userPayload) {
             return $this->failUnauthorized('No autenticado');
         }
