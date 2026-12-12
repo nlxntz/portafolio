@@ -31,8 +31,8 @@ class Filters extends BaseFilters
         'invalidchars'  => InvalidChars::class,
         'secureheaders' => SecureHeaders::class,
         'cors'          => Cors::class,
-        'custom_cors'   => \App\Filters\CorsFilter::class,
         'jwt'           => \App\Filters\JwtAuthFilter::class,
+        'throttle'      => \App\Filters\ThrottleFilter::class,
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
@@ -74,13 +74,11 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
-            'custom_cors',
             // 'honeypot',
             // 'csrf',
             // 'invalidchars',
         ],
         'after' => [
-            'custom_cors',
             // 'honeypot',
             // 'secureheaders',
         ],
