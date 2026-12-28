@@ -54,6 +54,18 @@ final class AuthSecurityTest extends CIUnitTestCase
             ->assertStatus(401);
     }
 
+    public function testLoginAcceptsJson(): void
+    {
+        $this->withBodyFormat('json')->post('api/auth/login', ['login' => 'admin', 'password' => self::PASSWORD])
+            ->assertStatus(200);
+    }
+
+    public function testLoginIgnoresCredentialsInTheQueryString(): void
+    {
+        $this->post('api/auth/login?login=admin&password=' . urlencode(self::PASSWORD))
+            ->assertStatus(400);
+    }
+
     public function testLoginIsRateLimitedAfterFiveAttempts(): void
     {
         for ($i = 0; $i < 5; $i++) {

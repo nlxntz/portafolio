@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
+use App\Libraries\ProjectImages;
 use App\Models\ProjectModel;
 
 class ProjectController extends ResourceController
@@ -105,6 +106,7 @@ class ProjectController extends ResourceController
         }
 
         $updated = $projectModel->find($id);
+        $this->deleteUnusedImage($project['image_url'], $projectModel);
 
         return $this->respond([
             'status'  => 'success',
@@ -126,6 +128,7 @@ class ProjectController extends ResourceController
         }
 
         $projectModel->delete($id);
+        $this->deleteUnusedImage($project['image_url'], $projectModel);
 
         return $this->respondDeleted([
             'status'  => 'success',
@@ -149,21 +152,31 @@ class ProjectController extends ResourceController
             return $this->fail('Formato de imagen inválido (solo PNG, JPG, WEBP, GIF).');
         }
 
-        $newName = $file->getRandomName();
-        $uploadPath = ROOTPATH . 'public/uploads/projects';
-
-        if (!is_dir($uploadPath)) {
-            mkdir($uploadPath, 0777, true);
+        // Nginx also limits the size in production; this covers any other setup.
+        if ($file->getSize() > ProjectImages::MAX_BYTES) {
+            return $this->fail('La imagen supera los 5 MB.');
         }
 
-        $file->move($uploadPath, $newName);
+        $images  = new ProjectImages();
+        $newName = $file->getRandomName();
+        $file->move($images->directory(), $newName);
 
-        $imageUrl = base_url('uploads/projects/' . $newName);
+        $imageUrl = $images->url($newName);
 
         return $this->respond([
             'status'   => 'success',
             'image_url' => $imageUrl,
             'filename'  => $newName,
         ]);
+    }
+
+    /**
+     * Removes an uploaded image once no project points to it.
+     */
+    private function deleteUnusedImage(?string $url, ProjectModel $projectModel): void
+    {
+        if (!empty($url) && $projectModel->where('image_url', $url)->countAllResults() === 0) {
+            (new ProjectImages())->deleteByUrl($url);
+        }
     }
 }

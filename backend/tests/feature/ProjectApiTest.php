@@ -1,5 +1,6 @@
 <?php
 
+use App\Libraries\ProjectImages;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -97,6 +98,26 @@ final class ProjectApiTest extends CIUnitTestCase
 
         $this->asAdmin()->delete("api/admin/projects/{$id}")->assertStatus(200);
         $this->dontSeeInDatabase('projects', ['id' => $id]);
+    }
+
+    public function testImageIsDeletedWithTheLastProjectThatUsesIt(): void
+    {
+        $images = new ProjectImages();
+        $file   = $images->directory() . 'test_' . bin2hex(random_bytes(6)) . '.png';
+        file_put_contents($file, 'x');
+        $this->db->table('projects')->update(['image_url' => $images->url(basename($file))]);
+
+        try {
+            $this->asAdmin()->delete('api/admin/projects/' . $this->idOf('primero'))->assertStatus(200);
+            $this->assertFileExists($file); // the other project still shows it
+
+            $this->asAdmin()->withBodyFormat('json')
+                ->put('api/admin/projects/' . $this->idOf('segundo'), ['title' => 'Segundo', 'slug' => 'segundo', 'image_url' => ''])
+                ->assertStatus(200);
+            $this->assertFileDoesNotExist($file);
+        } finally {
+            @unlink($file);
+        }
     }
 
     private function asAdmin(): self
