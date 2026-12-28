@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -78,7 +78,11 @@ export class AdminLoginComponent {
   isLoading = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(private authService: AuthService, private router: Router, route: ActivatedRoute) {
+    if (route.snapshot.queryParamMap.get('reason') === 'expired') {
+      this.errorMessage.set('Tu sesión expiró. Vuelve a iniciar sesión.');
+    }
+  }
 
   onLogin(): void {
     if (!this.loginInput || !this.passwordInput) {

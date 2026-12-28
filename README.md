@@ -45,7 +45,7 @@ docker compose up -d --build
 ```
 
 Esto iniciará:
-* **MySQL 8**: Puerto `3306`
+* **MySQL 8**: Puerto `3306` (solo accesible desde tu máquina)
 * **Backend API (CodeIgniter 4)**: `http://localhost:8080`
 * **Frontend (Angular)**: `http://localhost:4200`
 
@@ -66,17 +66,54 @@ docker compose exec backend php spark db:seed PortfolioSeeder
 
 ---
 
-## 🔑 Credenciales del Panel Administrativo (CMS)
+## 🔐 Configuración (`backend/.env`)
 
-* **Ruta de acceso:** `http://localhost:4200/admin/login`
-* **Usuario:** `admin` (o `lintznicolas2@gmail.com`)
-* **Contraseña inicial:** `Admin@2026!`
+Copia la plantilla y completa los valores antes de sembrar la base de datos:
+
+```bash
+cp backend/env backend/.env
+```
+
+| Variable | Descripción |
+|---|---|
+| `JWT_SECRET_KEY` | **Obligatoria**, mínimo 32 caracteres. Genera una con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`. Sin ella la API no emite tokens. |
+| `JWT_TIME_TO_LIVE` | Duración del token en segundos (por defecto `3600`). |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma (por defecto `http://localhost:4200`). |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Usuario del CMS que crea `PortfolioSeeder`. La contraseña debe tener al menos 12 caracteres. |
+| `CONTACT_NOTIFICATION_EMAIL` + `email.*` | Opcional. Correo que recibe los avisos del formulario de contacto y la configuración SMTP (`email.protocol = smtp`, `email.SMTPHost`, `email.SMTPPort`, `email.SMTPUser`, `email.SMTPPass`). Sin esto los mensajes igual se guardan y se ven en el CMS. Con Gmail usa una *contraseña de aplicación*. |
+
+El panel administrativo está en `http://localhost:4200/admin/login` y se accede con el usuario definido en esas variables. **Nunca subas `backend/.env` al repositorio.**
+
+### Límites de solicitudes
+
+* `POST /api/auth/login`: 5 intentos por minuto por IP.
+* `POST /api/contact`: 3 mensajes cada 10 minutos por IP.
+
+Al superar el límite la API responde `429 Too Many Requests` con la cabecera `Retry-After`.
+
+---
+
+## 🌐 Despliegue en producción
+
+`docker-compose.prod.yml` levanta tres servicios: MySQL, la API (imagen con el código incluido, `CI_ENVIRONMENT=production`, sin dependencias de desarrollo) y **Nginx**, que sirve el build de Angular y hace de proxy de `/api` y `/uploads` hacia la API. Solo Nginx publica un puerto; MySQL y la API quedan dentro de la red interna de Docker.
+
+```bash
+cp .env.example .env          # completa contraseñas, JWT_SECRET_KEY, APP_BASE_URL y admin
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+docker compose -f docker-compose.prod.yml exec backend php spark migrate
+docker compose -f docker-compose.prod.yml exec backend php spark db:seed PortfolioSeeder
+```
+
+* En producción el frontend llama a `/api` en el mismo dominio (`src/environments/environment.ts`); en desarrollo usa `http://localhost:8080/api` (`environment.development.ts`).
+* Compose se niega a arrancar si falta un secreto obligatorio (`MYSQL_PASSWORD`, `JWT_SECRET_KEY`, `APP_BASE_URL`...).
+* La API confía en la cabecera `X-Real-IP` solo cuando viene de Nginx (`TRUSTED_PROXY_CIDRS`), para que el límite de solicitudes sea por visitante.
+* HTTPS no está incluido: ponlo delante con tu proveedor o un proxy (Caddy, Traefik, Cloudflare).
 
 ---
 
 ## 🗄️ Conexión con DBeaver
 
-Para gestionar la base de datos visualmente desde DBeaver:
+Para gestionar la base de datos visualmente desde DBeaver (valores de desarrollo definidos en `docker-compose.yml`):
 
 * **Host:** `localhost`
 * **Puerto:** `3306`

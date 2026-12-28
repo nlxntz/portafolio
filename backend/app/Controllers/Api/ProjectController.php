@@ -29,17 +29,9 @@ class ProjectController extends ResourceController
             $builder->where('is_featured', (int) $featured);
         }
 
-        $projects = $builder->findAll();
-
-        // Procesar tech_list
-        $data = array_map(function ($project) {
-            $project['tech_list'] = array_values(array_filter(array_map('trim', explode(',', $project['tech_stack'] ?? ''))));
-            return $project;
-        }, $projects);
-
         return $this->respond([
             'status' => 'success',
-            'data'   => $data,
+            'data'   => $builder->findAll(),
         ]);
     }
 
@@ -57,8 +49,6 @@ class ProjectController extends ResourceController
         if (!$project) {
             return $this->failNotFound('Proyecto no encontrado.');
         }
-
-        $project['tech_list'] = array_values(array_filter(array_map('trim', explode(',', $project['tech_stack'] ?? ''))));
 
         return $this->respond([
             'status' => 'success',
@@ -85,7 +75,6 @@ class ProjectController extends ResourceController
 
         $id = $projectModel->getInsertID();
         $newProject = $projectModel->find($id);
-        $newProject['tech_list'] = array_values(array_filter(array_map('trim', explode(',', $newProject['tech_stack'] ?? ''))));
 
         return $this->respondCreated([
             'status'  => 'success',
@@ -107,13 +96,15 @@ class ProjectController extends ResourceController
         }
 
         $input = $this->request->getJSON(true) ?? $this->request->getRawInput();
+        // Fills the {id} placeholder of the is_unique slug rule so a project can keep
+        // its own slug; 'id' is not an allowed field, so it is never written.
+        $input['id'] = (int) $id;
 
         if (!$projectModel->update($id, $input)) {
             return $this->failValidationErrors($projectModel->errors());
         }
 
         $updated = $projectModel->find($id);
-        $updated['tech_list'] = array_values(array_filter(array_map('trim', explode(',', $updated['tech_stack'] ?? ''))));
 
         return $this->respond([
             'status'  => 'success',

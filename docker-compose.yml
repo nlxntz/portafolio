@@ -10,7 +10,8 @@ services:
       MYSQL_USER: portafolio_user
       MYSQL_PASSWORD: portafolio_password
     ports:
-      - "3306:3306"
+      # Only reachable from this machine (DBeaver), not from the network.
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
@@ -20,6 +21,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: base
     container_name: portafolio_backend
     restart: always
     ports:
@@ -28,12 +30,13 @@ services:
       - mysql
     environment:
       CI_ENVIRONMENT: development
-      database.default.hostname: mysql
-      database.default.database: portafolio_db
-      database.default.username: portafolio_user
-      database.default.password: portafolio_password
-      database.default.DBDriver: MySQLi
-      database.default.port: 3306
+      # Underscore names: Apache does not pass dotted variable names on to PHP.
+      database_default_hostname: mysql
+      database_default_database: portafolio_db
+      database_default_username: portafolio_user
+      database_default_password: portafolio_password
+      database_default_DBDriver: MySQLi
+      database_default_port: 3306
     volumes:
       - ./backend:/var/www/html
     networks:

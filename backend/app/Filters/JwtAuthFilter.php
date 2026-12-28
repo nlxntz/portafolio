@@ -2,61 +2,67 @@
 
 namespace App\Filters;
 
+use App\Filters\Concerns\RespondsWithCorsJson;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
-use Firebase\JWT\JWT;
-use Firebase\JWT\Key;
-use Exception;
+use Throwable;
 
 class JwtAuthFilter implements FilterInterface
 {
+    use RespondsWithCorsJson;
+
     public function before(RequestInterface $request, $arguments = null)
     {
-        $rawHeader = '';
+        // Never let a previous request's user survive into this one.
+        service('authContext')->setUser(null);
 
-        if (function_exists('apache_request_headers')) {
-            $headers = apache_request_headers();
-            $rawHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+        $rawHeader = $this->readAuthorizationHeader($request);
+
+        if ($rawHeader === '') {
+            return $this->unauthorized($request, 'Token de autorización no proporcionado.');
         }
 
-        if (empty($rawHeader)) {
-            if ($serverHeader = $request->getServer('HTTP_AUTHORIZATION')) {
-                $rawHeader = (string) $serverHeader;
-            } elseif ($headerObj = $request->header('Authorization')) {
-                $rawHeader = method_exists($headerObj, 'getValueLine') ? $headerObj->getValueLine() : (string) $headerObj;
-            }
+        if (! preg_match('/Bearer\s+(\S+)/i', $rawHeader, $matches)) {
+            return $this->unauthorized($request, 'Formato de token inválido. Se espera: Bearer <token>');
         }
-
-        if (empty($rawHeader)) {
-            return service('response')
-                ->setStatusCode(ResponseInterface::HTTP_UNAUTHORIZED)
-                ->setJSON(['status' => 'error', 'message' => 'Token de autorización no proporcionado.']);
-        }
-
-        // Buscar el token después de 'Bearer' usando expresión regular resistente
-        if (!preg_match('/Bearer\s+(\S+)/i', $rawHeader, $matches)) {
-            return service('response')
-                ->setStatusCode(ResponseInterface::HTTP_UNAUTHORIZED)
-                ->setJSON(['status' => 'error', 'message' => 'Formato de token inválido. Se espera: Bearer <token>']);
-        }
-
-        $jwtToken = $matches[1];
-        $secretKey = env('JWT_SECRET_KEY', 'default_secret_key_change_me');
 
         try {
-            $decoded = JWT::decode($jwtToken, new Key($secretKey, 'HS256'));
-            // Inyectamos el usuario decodificado en la request
-            $request->user = $decoded;
-        } catch (Exception $e) {
-            return service('response')
-                ->setStatusCode(ResponseInterface::HTTP_UNAUTHORIZED)
-                ->setJSON(['status' => 'error', 'message' => 'Token inválido o expirado: ' . $e->getMessage()]);
+            service('authContext')->setUser(service('jwt')->decode($matches[1]));
+        } catch (Throwable $e) {
+            // The library message tells an attacker why a forged token failed: keep it in the log only.
+            log_message('notice', 'Rejected JWT: {message}', ['message' => $e->getMessage()]);
+
+            return $this->unauthorized($request, 'Token inválido o expirado.');
         }
+
+        return null;
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
-        // No action needed
+        return null;
+    }
+
+    private function readAuthorizationHeader(RequestInterface $request): string
+    {
+        // Apache may strip Authorization from $_SERVER unless it is forwarded explicitly.
+        if (function_exists('apache_request_headers')) {
+            $headers = apache_request_headers();
+            $header  = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+            if ($header !== '') {
+                return $header;
+            }
+        }
+
+        return $request->getHeaderLine('Authorization');
+    }
+
+    private function unauthorized(RequestInterface $request, string $message): ResponseInterface
+    {
+        return $this->corsJsonResponse($request, ResponseInterface::HTTP_UNAUTHORIZED, [
+            'status'  => 'error',
+            'message' => $message,
+        ]);
     }
 }

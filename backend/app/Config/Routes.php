@@ -6,15 +6,6 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 
-// Manejo de peticiones preflight OPTIONS para CORS
-$routes->options('(:any)', function () {
-    return service('response')
-        ->setStatusCode(200)
-        ->setHeader('Access-Control-Allow-Origin', '*')
-        ->setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
-        ->setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
-});
-
 // Ruta raíz informativa
 $routes->get('/', function () {
     return service('response')->setJSON([
@@ -27,21 +18,16 @@ $routes->get('/', function () {
 // -------------------------------------------------------------
 // GRUPO API
 // -------------------------------------------------------------
-$routes->group('api', function ($routes) {
-
-    $routes->options('(:any)', function () {
-        return service('response')
-            ->setStatusCode(200)
-            ->setHeader('Access-Control-Allow-Origin', '*')
-            ->setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
-            ->setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
-    });
+// CORS lives only in Config\Cors (origins from CORS_ALLOWED_ORIGINS). The
+// OPTIONS route exists so preflight requests are routed and reach the filter.
+$routes->group('api', ['filter' => 'cors'], static function ($routes) {
+    $routes->options('(:any)', static fn () => service('response')->setStatusCode(204));
 
     // --- Rutas Públicas ---
-    $routes->post('auth/login', 'Api\AuthController::login');
+    $routes->post('auth/login', 'Api\AuthController::login', ['filter' => 'throttle:5,60']);
     $routes->get('projects', 'Api\ProjectController::index');
     $routes->get('projects/(:any)', 'Api\ProjectController::show/$1');
-    $routes->post('contact', 'Api\ContactController::create');
+    $routes->post('contact', 'Api\ContactController::create', ['filter' => 'throttle:3,600']);
 
     // --- Rutas Protegidas (Requieren token JWT) ---
     $routes->group('', ['filter' => 'jwt'], function ($routes) {

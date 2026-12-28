@@ -190,7 +190,7 @@ import { DashboardService, DashboardStats } from '../../../core/services/dashboa
           <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-950/80 backdrop-blur-md">
             <div class="card-glow max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto border-purple-500/40">
               <div class="flex justify-between items-center">
-                <h3 class="text-lg font-bold text-white">{{ editingProject?.id ? 'Editar Proyecto' : 'Nuevo Proyecto' }}</h3>
+                <h3 class="text-lg font-bold text-white">{{ editingProject.id ? 'Editar Proyecto' : 'Nuevo Proyecto' }}</h3>
                 <button (click)="closeProjectModal()" class="text-gray-400 hover:text-white">✕</button>
               </div>
 
@@ -224,6 +224,26 @@ import { DashboardService, DashboardStats } from '../../../core/services/dashboa
                 <div class="space-y-1">
                   <label class="text-gray-400 font-mono">DESCRIPCIÓN COMPLETA / CASO DE ESTUDIO</label>
                   <textarea rows="4" [(ngModel)]="editingProject.description" name="description" class="w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/10 text-white"></textarea>
+                </div>
+
+                <div class="space-y-1">
+                  <label class="text-gray-400 font-mono">DESAFÍO</label>
+                  <textarea rows="3" [(ngModel)]="editingProject.challenge" name="challenge" placeholder="Qué problema resolvía el proyecto" class="w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/10 text-white"></textarea>
+                </div>
+
+                <div class="space-y-1">
+                  <label class="text-gray-400 font-mono">ARQUITECTURA</label>
+                  <textarea rows="3" [(ngModel)]="editingProject.architecture_details" name="architecture_details" placeholder="Capas, tecnologías y decisiones técnicas" class="w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/10 text-white"></textarea>
+                </div>
+
+                <div class="space-y-1">
+                  <label class="text-gray-400 font-mono">IMPACTO / RESULTADOS</label>
+                  <textarea rows="3" [(ngModel)]="editingProject.impact_results" name="impact_results" placeholder="Resultados medibles o beneficios" class="w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/10 text-white"></textarea>
+                </div>
+
+                <div class="space-y-1">
+                  <label class="text-gray-400 font-mono">FLUJO DEL SISTEMA</label>
+                  <input type="text" maxlength="255" [(ngModel)]="editingProject.system_flow" name="system_flow" placeholder="Angular ➔ API REST ➔ MySQL" class="w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/10 text-white">
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -303,6 +323,10 @@ export class AdminDashboardComponent implements OnInit {
       category: 'Full Stack',
       summary: '',
       description: '',
+      challenge: '',
+      architecture_details: '',
+      impact_results: '',
+      system_flow: '',
       tech_stack: '',
       github_url: '',
       live_url: '',
