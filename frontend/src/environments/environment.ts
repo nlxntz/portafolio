@@ -4,5 +4,7 @@
  */
 export const environment = {
   production: true,
-  apiUrl: '/api'
+  apiUrl: '/api',
+  /** true only in the GitHub Pages build, which has no backend. */
+  staticSite: false
 };

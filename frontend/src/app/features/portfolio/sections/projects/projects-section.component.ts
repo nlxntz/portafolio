@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { environment } from '../../../../../environments/environment';
 import { Project, ProjectService } from '../../../../core/services/project.service';
 
 interface CategoryOption {
@@ -118,6 +119,7 @@ export class ProjectsSectionComponent implements OnInit {
   constructor(private projectService: ProjectService) {}
 
   ngOnInit(): void {
+    if (environment.staticSite) return; // The built-in list is the content.
     this.loadProjects();
   }
 

@@ -7,6 +7,7 @@ import {
   signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { HeroSectionComponent } from './sections/hero/hero-section.component';
 import { AboutSectionComponent } from './sections/about/about-section.component';
 import { SkillsSectionComponent } from './sections/skills/skills-section.component';
@@ -32,6 +33,7 @@ const SCROLL_TOP_THRESHOLD_PX = 400;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PortfolioComponent implements AfterViewInit, OnDestroy {
+  readonly staticSite = environment.staticSite;
   activeSection = signal<string>('home');
   showScrollTop = signal<boolean>(false);
 
