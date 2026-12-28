@@ -52,6 +52,8 @@
               "outputHashing": "all"
             },
             "pages": {
+              "index": { "input": "src/index.pages.html", "output": "index.html" },
+              "styles": [],
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
