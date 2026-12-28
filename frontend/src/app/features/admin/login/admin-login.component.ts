@@ -36,7 +36,8 @@ import { AuthService } from '../../../core/services/auth.service';
               required
               [(ngModel)]="loginInput"
               name="login"
-              placeholder="admin o lintznicolas2@gmail.com"
+              placeholder="Tu usuario o correo"
+              autocomplete="username"
               class="w-full px-4 py-3 rounded-xl bg-dark-900 border border-white/10 text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 text-sm">
           </div>
 
@@ -48,6 +49,7 @@ import { AuthService } from '../../../core/services/auth.service';
               [(ngModel)]="passwordInput"
               name="password"
               placeholder="••••••••"
+              autocomplete="current-password"
               class="w-full px-4 py-3 rounded-xl bg-dark-900 border border-white/10 text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 text-sm">
           </div>
 
@@ -73,7 +75,7 @@ import { AuthService } from '../../../core/services/auth.service';
   `
 })
 export class AdminLoginComponent {
-  loginInput = 'admin';
+  loginInput = '';
   passwordInput = '';
   isLoading = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
@@ -101,7 +103,7 @@ export class AdminLoginComponent {
       error: (err) => {
         this.isLoading.set(false);
         if (err.status === 0) {
-          this.errorMessage.set('Error de conexión con el backend (puerto 8080 no accesible o CORS).');
+          this.errorMessage.set('No se pudo conectar con el servidor. Inténtalo de nuevo en un momento.');
         } else if (err.status === 401) {
           this.errorMessage.set(err.error?.message || 'Usuario o contraseña incorrectos.');
         } else {

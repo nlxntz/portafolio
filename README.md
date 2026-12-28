@@ -25,10 +25,12 @@ portafolio/
 │   │   └── Models/           # ProjectModel, MessageModel, UserModel
 │   ├── Dockerfile            # PHP 8.3-apache con intl, mysqli, pdo, gd
 │   └── .env                  # Variables de entorno y JWT secret
+├── .github/workflows/        # Publicación automática en GitHub Pages
 ├── frontend/                 # Angular SPA
 │   ├── src/app/
 │   │   ├── core/             # Servicios HTTP, AuthGuard, AuthInterceptor
 │   │   └── features/
+│   │       ├── experience/   # Sitio público en 3D de lintz.cl (three.js, sin backend)
 │   │       ├── portfolio/    # Vista pública (Hero, About, Skills, Projects, Contact)
 │   │       └── admin/        # Panel CMS (Login, Dashboard, CRUD proyectos, Mensajes)
 └── docker-compose.yml        # Configuración de servicios Docker
@@ -93,7 +95,24 @@ Al superar el límite la API responde `429 Too Many Requests` con la cabecera `R
 
 ---
 
-## 🌐 Despliegue en producción
+## 🧊 lintz.cl: sitio estático en 3D
+
+El mismo frontend tiene dos versiones, y `environment.staticSite` decide cuál se carga:
+
+| | Con backend (Docker) | lintz.cl (GitHub Pages) |
+|---|---|---|
+| Comando | `npm run build` | `npm run build:pages` |
+| Página de inicio | `features/portfolio`, editable desde el CMS | `features/experience`, recorrido en 3D |
+| Contenido | API y MySQL | `features/experience/content.ts` y su plantilla |
+| Panel `/admin` | Sí | No |
+
+**Publicación:** cada cambio en `frontend/` que llega a `main` ejecuta `.github/workflows/pages.yml`, que compila y publica en GitHub Pages. El dominio se define en *Settings → Pages* y el DNS está en Cloudflare.
+
+**Cómo funciona el 3D** (`features/experience/scene/`): 12.000 bloques forman cada escena. `shapes.ts` define dónde va cada uno, `shader.ts` los mueve en la GPU y `world.ts` conecta el scroll, la cámara y las luces. three.js se descarga aparte, cuando el texto ya está en pantalla, y si el navegador no tiene WebGL2 el contenido se lee igual.
+
+---
+
+## 🌐 Despliegue con backend (Docker)
 
 `docker-compose.prod.yml` levanta tres servicios: MySQL, la API (imagen con el código incluido, `CI_ENVIRONMENT=production`, sin dependencias de desarrollo) y **Nginx**, que sirve el build de Angular y hace de proxy de `/api` y `/uploads` hacia la API. Solo Nginx publica un puerto; MySQL y la API quedan dentro de la red interna de Docker.
 

@@ -21,6 +21,14 @@ export class ExperienceComponent implements AfterViewInit, OnDestroy {
   readonly projects = PROJECTS;
   readonly certificates = CERTIFICATES;
 
+  readonly nav = [
+    { href: '#trayectoria', label: 'Trayectoria' },
+    { href: '#formacion', label: 'Formación' },
+    { href: '#proyectos', label: 'Proyectos' }
+  ];
+  readonly year = new Date().getFullYear();
+
+  readonly menuOpen = signal(false);
   readonly log = signal('Pruébalo: la petición recorre el sistema y vuelve.');
   readonly busy = signal(true);
   readonly failed = signal(false);
@@ -68,6 +76,7 @@ export class ExperienceComponent implements AfterViewInit, OnDestroy {
   jump(event: Event, href: string): void {
     if (!href.startsWith('#')) return;
     event.preventDefault();
+    this.menuOpen.set(false);
     document.querySelector(href)?.scrollIntoView({ behavior: 'instant' });
     history.replaceState(history.state, '', href);
   }
@@ -81,6 +90,7 @@ export class ExperienceComponent implements AfterViewInit, OnDestroy {
         canvas: this.canvas().nativeElement,
         labels: this.tags().nativeElement,
         onLog: text => this.log.set(text),
+        onLost: () => this.showFallback(),
         onRequestEnd: () => {
           this.busy.set(false);
           this.log.set('Listo. Es una simulación de cómo funcionan mis proyectos por dentro.');
@@ -90,8 +100,17 @@ export class ExperienceComponent implements AfterViewInit, OnDestroy {
       this.busy.set(false);
     } catch (error) {
       console.error(error);
-      this.failed.set(true);
-      this.log.set('Tu navegador no puede mostrar el 3D, pero todo el contenido está aquí.');
+      this.showFallback();
     }
+  }
+
+  private showFallback(): void {
+    this.world?.destroy();
+    this.world = undefined;
+    document.body.style.removeProperty('--ink');
+    document.body.style.removeProperty('--sky');
+    this.failed.set(true);
+    this.busy.set(true);
+    this.log.set('Tu navegador no puede mostrar el 3D, pero todo el contenido está aquí.');
   }
 }

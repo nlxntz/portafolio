@@ -12,16 +12,19 @@ class AuthController extends ResourceController
     public function login()
     {
         $rules = [
-            'login'    => 'required', // email o username
-            'password' => 'required|min_length[6]',
+            'login'    => 'required|string', // email o username
+            'password' => 'required|string|min_length[6]',
         ];
 
-        if (!$this->validate($rules)) {
+        // Credentials only from the body: getVar() would also read them from the query string.
+        $input = $this->request->is('json') ? $this->request->getJSON(true) : $this->request->getPost();
+
+        if (!$this->validateData($input ?? [], $rules)) {
             return $this->failValidationErrors($this->validator->getErrors());
         }
 
-        $login = $this->request->getVar('login');
-        $password = $this->request->getVar('password');
+        $login = $input['login'];
+        $password = $input['password'];
 
         $userModel = new UserModel();
         $user = $userModel->groupStart()

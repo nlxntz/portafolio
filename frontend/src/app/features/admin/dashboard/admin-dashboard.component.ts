@@ -1,11 +1,16 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Observable, finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectService, Project } from '../../../core/services/project.service';
 import { ContactService, ContactMessage } from '../../../core/services/contact.service';
 import { DashboardService, DashboardStats } from '../../../core/services/dashboard.service';
+
+/** Same limit as the API and Nginx. */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -50,6 +55,10 @@ import { DashboardService, DashboardStats } from '../../../core/services/dashboa
             <div class="text-3xl font-extrabold text-amber-300 mt-1">{{ stats()?.unread_messages ?? 0 }}</div>
           </div>
         </div>
+
+        @if (errorMessage() && !isProjectModalOpen()) {
+          <div role="alert" class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm">{{ errorMessage() }}</div>
+        }
 
         <!-- Navegación de pestañas -->
         <div class="flex border-b border-white/10 gap-6">
@@ -257,6 +266,20 @@ import { DashboardService, DashboardStats } from '../../../core/services/dashboa
                   </div>
                 </div>
 
+                <div class="space-y-2">
+                  <label for="project-image" class="text-gray-400 font-mono">IMAGEN (PNG, JPG, WEBP o GIF, máximo 5 MB)</label>
+                  @if (editingProject.image_url) {
+                    <div class="flex items-center gap-3">
+                      <img [src]="editingProject.image_url" alt="Imagen actual del proyecto" class="h-20 rounded-lg border border-white/10">
+                      <button type="button" (click)="editingProject.image_url = ''" class="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-gray-300">Quitar</button>
+                    </div>
+                  }
+                  <input id="project-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" [disabled]="isUploading()" (change)="uploadImage($event)" class="block w-full text-gray-300">
+                  @if (isUploading()) {
+                    <p role="status" class="text-gray-400">Subiendo imagen...</p>
+                  }
+                </div>
+
                 <div class="flex items-center gap-6 pt-2">
                   <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" [(ngModel)]="editingProject.is_featured" name="is_featured" class="rounded bg-dark-900 border-white/10">
@@ -264,12 +287,16 @@ import { DashboardService, DashboardStats } from '../../../core/services/dashboa
                   </label>
                 </div>
 
+                @if (errorMessage()) {
+                  <p role="alert" class="text-rose-300">{{ errorMessage() }}</p>
+                }
+
                 <div class="pt-4 border-t border-white/10 flex justify-end gap-3">
                   <button type="button" (click)="closeProjectModal()" class="px-4 py-2 rounded-lg text-gray-400 hover:text-white">
                     Cancelar
                   </button>
-                  <button type="submit" class="px-5 py-2 rounded-lg font-bold bg-brand-purple hover:bg-purple-500 text-white shadow-glow-purple">
-                    Guardar Cambios
+                  <button type="submit" [disabled]="isSaving() || isUploading()" class="disabled:opacity-50 px-5 py-2 rounded-lg font-bold bg-brand-purple hover:bg-purple-500 text-white shadow-glow-purple">
+                    {{ isSaving() ? 'Guardando...' : 'Guardar Cambios' }}
                   </button>
                 </div>
               </form>
@@ -290,6 +317,10 @@ export class AdminDashboardComponent implements OnInit {
   isProjectModalOpen = signal<boolean>(false);
   editingProject: Partial<Project> = {};
 
+  isSaving = signal<boolean>(false);
+  isUploading = signal<boolean>(false);
+  errorMessage = signal<string | null>(null);
+
   constructor(
     public authService: AuthService,
     private projectService: ProjectService,
@@ -303,17 +334,10 @@ export class AdminDashboardComponent implements OnInit {
   }
 
   loadData(): void {
-    this.dashboardService.getStats().subscribe({
-      next: (res) => this.stats.set(res.data)
-    });
-
-    this.projectService.getProjects().subscribe({
-      next: (res) => this.projects.set(res.data)
-    });
-
-    this.contactService.getAdminMessages().subscribe({
-      next: (res) => this.messages.set(res.data)
-    });
+    const error = this.onError('No se pudieron cargar los datos del panel.');
+    this.dashboardService.getStats().subscribe({ next: res => this.stats.set(res.data), error });
+    this.projectService.getProjects().subscribe({ next: res => this.projects.set(res.data), error });
+    this.contactService.getAdminMessages().subscribe({ next: res => this.messages.set(res.data), error });
   }
 
   openProjectModal(project?: Project): void {
@@ -333,51 +357,85 @@ export class AdminDashboardComponent implements OnInit {
       is_featured: 1,
       sort_order: 0
     };
+    this.errorMessage.set(null);
     this.isProjectModalOpen.set(true);
   }
 
   closeProjectModal(): void {
+    this.errorMessage.set(null);
     this.isProjectModalOpen.set(false);
   }
 
   saveProject(): void {
-    if (this.editingProject.id) {
-      this.projectService.updateProject(this.editingProject.id, this.editingProject).subscribe({
-        next: () => {
-          this.closeProjectModal();
-          this.loadData();
-        }
-      });
-    } else {
-      this.projectService.createProject(this.editingProject).subscribe({
-        next: () => {
-          this.closeProjectModal();
-          this.loadData();
-        }
-      });
+    // The checkbox gives a boolean; the API and the database use 1 / 0.
+    const project = { ...this.editingProject, is_featured: this.editingProject.is_featured ? 1 : 0 };
+    const request = project.id
+      ? this.projectService.updateProject(project.id, project)
+      : this.projectService.createProject(project);
+
+    this.isSaving.set(true);
+    this.errorMessage.set(null);
+    request.pipe(finalize(() => this.isSaving.set(false))).subscribe({
+      next: () => {
+        this.closeProjectModal();
+        this.loadData();
+      },
+      error: this.onError('No se pudo guardar el proyecto.')
+    });
+  }
+
+  uploadImage(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      this.errorMessage.set('La imagen supera los 5 MB.');
+      input.value = '';
+      return;
     }
+
+    const project = this.editingProject;
+    this.isUploading.set(true);
+    this.errorMessage.set(null);
+    this.projectService.uploadImage(file)
+      .pipe(finalize(() => {
+        this.isUploading.set(false);
+        input.value = '';
+      }))
+      .subscribe({
+        next: res => (project.image_url = res.image_url),
+        error: this.onError('No se pudo subir la imagen.')
+      });
   }
 
   deleteProject(id: number): void {
     if (confirm('¿Seguro que deseas eliminar este proyecto?')) {
-      this.projectService.deleteProject(id).subscribe({
-        next: () => this.loadData()
-      });
+      this.reloadAfter(this.projectService.deleteProject(id), 'No se pudo eliminar el proyecto.');
     }
   }
 
   toggleMessageRead(id: number): void {
-    this.contactService.toggleRead(id).subscribe({
-      next: () => this.loadData()
-    });
+    this.reloadAfter(this.contactService.toggleRead(id), 'No se pudo cambiar el estado del mensaje.');
   }
 
   deleteMessage(id: number): void {
     if (confirm('¿Eliminar este mensaje?')) {
-      this.contactService.deleteMessage(id).subscribe({
-        next: () => this.loadData()
-      });
+      this.reloadAfter(this.contactService.deleteMessage(id), 'No se pudo eliminar el mensaje.');
     }
+  }
+
+  private reloadAfter(request: Observable<unknown>, message: string): void {
+    this.errorMessage.set(null);
+    request.subscribe({ next: () => this.loadData(), error: this.onError(message) });
+  }
+
+  /** Shows the API's own validation message when there is one. */
+  private onError(message: string): (error: HttpErrorResponse) => void {
+    return error => {
+      const details = Object.values(error.error?.messages ?? {}).join(' ');
+      this.errorMessage.set(details ? `${message} ${details}` : message);
+    };
   }
 
   logout(): void {

@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
+use App\Libraries\MailHeader;
 use App\Models\MessageModel;
 use Config\Email as EmailConfig;
 
@@ -61,17 +62,22 @@ class ContactController extends ResourceController
         try {
             $email = service('email');
 
-            $name    = esc($data['name'] ?? 'Visitante');
-            $sender  = esc($data['email'] ?? '');
-            $subject = esc($data['subject'] ?? 'Nuevo mensaje de contacto en tu Portafolio');
+            $headerName    = MailHeader::clean($data['name'] ?? 'Visitante');
+            $headerSender  = MailHeader::clean($data['email'] ?? '');
+            $headerSubject = MailHeader::clean($data['subject'] ?? 'Nuevo mensaje de contacto en tu Portafolio');
+
+            // Escaped versions, only for the HTML body.
+            $name    = esc($headerName);
+            $sender  = esc($headerSender);
+            $subject = esc($headerSubject);
             $body    = nl2br(esc($data['message'] ?? ''));
 
             $fromEmail = $emailConfig->fromEmail !== '' ? $emailConfig->fromEmail : $emailConfig->SMTPUser;
 
-            $email->setFrom($fromEmail, "Portafolio — {$name}");
+            $email->setFrom($fromEmail, "Portafolio — {$headerName}");
             $email->setTo($recipient);
-            $email->setReplyTo($sender, $name);
-            $email->setSubject("📩 [Portafolio] {$subject} — de {$name}");
+            $email->setReplyTo($headerSender, $headerName);
+            $email->setSubject("📩 [Portafolio] {$headerSubject} — de {$headerName}");
 
             $htmlMessage = "
                 <div style='font-family: Arial, sans-serif; background-color: #0b0b14; color: #e2e8f0; padding: 30px; border-radius: 12px; max-width: 600px;'>

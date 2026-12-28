@@ -33,6 +33,17 @@ RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf
 # Permitir que el archivo .htaccess de CodeIgniter sobreescriba configuraciones (AllowOverride All)
 RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
 
+# Nunca ejecutar archivos subidos. Va en la imagen porque el volumen de uploads puede tapar el .htaccess
+RUN printf '%s\n' \
+    '<Directory /var/www/html/public/uploads>' \
+    '    AllowOverride None' \
+    '    Options -Indexes -ExecCGI' \
+    '    <FilesMatch "(?i)\.(php[0-9]?|phtml|phar|phps|cgi|pl|py|sh)$">' \
+    '        Require all denied' \
+    '    </FilesMatch>' \
+    '</Directory>' > /etc/apache2/conf-available/uploads.conf \
+    && a2enconf uploads
+
 # Instalar Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 

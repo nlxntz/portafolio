@@ -10,21 +10,20 @@ interface Pose {
   p: THREE.Vector3;
   t: THREE.Vector3;
   bg: string;
-  ink: string;
   night?: number;
 }
-/** Camera, target, background and text color of each scene. */
+/** Camera, target and background of each scene. */
 const POSES = (
   [
-    { p: V(7.5, 6.2, 17), t: V(0, 0.2, 0), bg: '#063b40', ink: '#e3ebe7' },
-    { p: V(8, 3.4, 17), t: V(0, 0.5, 0), bg: '#d3dfda', ink: '#062a2e' },
-    { p: V(-9, 5.2, 17), t: V(0, 1.2, 0), bg: '#0c6266', ink: '#e3ebe7' },
-    { p: V(7, 4.6, 17), t: V(0, -0.2, 0), bg: '#f0b32c', ink: '#062a2e' },
-    { p: V(-6.5, 2.2, 17.5), t: V(0.2, 0, 0), bg: '#07484d', ink: '#e3ebe7' },
-    { p: V(0, 0, 17), t: V(0, 0, 0), bg: '#d92645', ink: '#ffffff' },
-    { p: V(5.5, 5.6, 15.5), t: V(0, -0.7, 0), bg: '#04252b', ink: '#e3ebe7', night: 1 }
+    { p: V(7.5, 6.2, 17), t: V(0, 0.2, 0), bg: '#063b40' },
+    { p: V(8, 3.4, 17), t: V(0, 0.5, 0), bg: '#d3dfda' },
+    { p: V(-9, 5.2, 17), t: V(0, 1.2, 0), bg: '#0c6266' },
+    { p: V(7, 4.6, 17), t: V(0, -0.2, 0), bg: '#f0b32c' },
+    { p: V(-6.5, 2.2, 17.5), t: V(0.2, 0, 0), bg: '#07484d' },
+    { p: V(0, 0, 17), t: V(0, 0, 0), bg: '#d92645' },
+    { p: V(5.5, 5.6, 15.5), t: V(0, -0.7, 0), bg: '#04252b', night: 1 }
   ] as Pose[]
-).map(pose => ({ ...pose, night: pose.night ?? 0, bgColor: new THREE.Color(pose.bg), inkColor: new THREE.Color(pose.ink) }));
+).map(pose => ({ ...pose, night: pose.night ?? 0, bgColor: new THREE.Color(pose.bg) }));
 const QR_SCENE = 5,
   LAST_SCENE = SCENES - 1;
 
@@ -54,11 +53,25 @@ const REQUEST_STEPS: [at: number, text: string, label: number][] = [
   [4.3, '200 OK. Angular muestra los datos', 0]
 ];
 
+const LIGHT_INK = '#e3ebe7',
+  DARK_INK = '#062a2e';
+/** WCAG relative luminance; three.js colors are already linear. */
+const luminance = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const LIGHT = luminance(new THREE.Color(LIGHT_INK)),
+  DARK = luminance(new THREE.Color(DARK_INK));
+/** Text color with the best contrast on `background`, also halfway between two scenes. */
+function readableInk(background: THREE.Color): string {
+  const l = luminance(background);
+  return (LIGHT + 0.05) / (l + 0.05) >= (l + 0.05) / (DARK + 0.05) ? LIGHT_INK : DARK_INK;
+}
+
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
   labels: HTMLElement;
   onLog(text: string): void;
   onRequestEnd(): void;
+  /** The browser took the GPU away and did not give it back. */
+  onLost(): void;
 }
 
 /** The 3D journey: scroll moves the blocks from one scene to the next. */
@@ -96,14 +109,18 @@ export class World {
   private frames = 0;
   private frameTime = 0;
   private lowQuality = false;
+  private contextLost = false;
+  private lostTimer = 0;
+  private requestText = '';
+  private labelWidths: number[] = [];
 
   private readonly pointer = { x: 0, y: 0, active: false, easeX: 0, easeY: 0 };
+  private readonly pointerNdc = new THREE.Vector2();
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane();
   private readonly hit = V(0, 99, 0);
   private readonly tmp = V(0, 0, 0);
   private readonly target = V(0, 0, 0);
-  private readonly ink = new THREE.Color();
   private readonly pcGoal = new THREE.Color(PC_LIGHTS[0]);
 
   constructor(private readonly options: WorldOptions) {
@@ -157,6 +174,25 @@ export class World {
       { signal }
     );
     document.documentElement.addEventListener('pointerleave', () => (this.pointer.active = false), { signal });
+    // three.js rebuilds its own state once the context comes back; until then there is nothing to draw on.
+    this.options.canvas.addEventListener(
+      'webglcontextlost',
+      () => {
+        this.contextLost = true;
+        this.lostTimer = window.setTimeout(() => this.options.onLost(), 5000);
+      },
+      { signal }
+    );
+    this.options.canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        this.contextLost = false;
+        clearTimeout(this.lostTimer);
+      },
+      { signal }
+    );
+    // Web fonts change the label widths.
+    void document.fonts?.ready.then(() => this.measureLabels());
     this.resizeObserver.observe(document.body);
     this.resize();
     this.progress = this.scrollProgress();
@@ -169,13 +205,20 @@ export class World {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.lostTimer);
     this.events.abort();
     this.resizeObserver.disconnect();
     this.labels.forEach(el => el.remove());
     this.blocks.geometry.dispose();
     this.blocks.material.dispose();
+    this.blocks.customDepthMaterial?.dispose();
     [this.uniforms.tP, this.uniforms.tC, this.uniforms.tS].forEach(u => u.value.dispose());
     this.renderer.dispose();
+  }
+
+  /** Read once, not on every frame: offsetWidth forces a layout. */
+  private measureLabels(): void {
+    this.labelWidths = this.labels.map(el => el.offsetWidth);
   }
 
   private get small(): boolean {
@@ -239,6 +282,7 @@ export class World {
     // Leaves room for the text: below the figure on phones, to its left on wider screens.
     if (this.small) this.camera.setViewOffset(w, h, 0, h * 0.2, w, h);
     else this.camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
+    this.measureLabels();
     this.ranges = this.sections.map(el => {
       const box = el.getBoundingClientRect();
       return [box.top + scrollY, box.bottom + scrollY - h];
@@ -268,6 +312,9 @@ export class World {
     if (!this.calm) this.uniforms.uT.value += dt;
 
     const goal = this.scrollProgress();
+    // After a jump (menu, anchors) skip the scenes in between.
+    const gap = goal - this.progress;
+    if (Math.abs(gap) > 1) this.progress = goal - Math.sign(gap) * 0.4;
     this.progress += (goal - this.progress) * (this.calm ? 1 : 1 - Math.exp(-dt * 7));
     if (Math.abs(goal - this.progress) < 0.0005) this.progress = goal;
     const from = Math.min(LAST_SCENE - 1, Math.floor(this.progress));
@@ -278,6 +325,7 @@ export class World {
     this.uniforms.uM.value = mix;
 
     this.updateColors(from, mix);
+    if (this.contextLost || this.isCovered()) return; // nothing to see: save GPU and battery
     this.updateCamera(from, mix);
     this.updatePointer(this.progress > LAST_SCENE - 0.5);
     this.updateLights(lerp(POSES[from].night, POSES[from + 1].night, mix));
@@ -304,18 +352,25 @@ export class World {
       b = POSES[from + 1];
     this.background.lerpColors(a.bgColor, b.bgColor, smoothstep(mix, 0.3, 0.7));
     this.fog.color.copy(this.background);
-    this.ink.lerpColors(a.inkColor, b.inkColor, smoothstep(mix, 0.4, 0.6));
 
     const cover = this.covers.find(({ el }) => {
       const box = el?.getBoundingClientRect();
       return box && box.top < 34 && box.bottom > 34;
     });
     const { style } = document.body;
-    style.setProperty('--ink', cover?.ink ?? '#' + this.ink.getHexString());
+    style.setProperty('--ink', cover?.ink ?? readableInk(this.background));
     style.setProperty('--sky', cover?.bg ?? '#' + this.background.getHexString());
 
     const tourEnd = this.covers[0].el?.getBoundingClientRect().top ?? 0;
     this.skip?.classList.toggle('off', tourEnd < this.height * 0.6);
+  }
+
+  private isCovered(): boolean {
+    const last = this.covers[this.covers.length - 1].el,
+      demo = this.covers[0].el;
+    if (!demo || !last) return false;
+    // The demo, the projects and the services follow each other without gaps.
+    return demo.getBoundingClientRect().top <= 0 && last.getBoundingClientRect().bottom >= this.height;
   }
 
   private updateCamera(from: number, mix: number): void {
@@ -331,7 +386,9 @@ export class World {
       tmp.applyAxisAngle(camera.up, (pointer.easeX * 0.28 + Math.sin(this.clock * 0.25) * 0.05) * sway);
       tmp.y -= pointer.easeY * 1.4 * sway;
     }
-    const fit = this.small ? Math.max(1, 1.02 / camera.aspect + 0.55) : Math.max(1.2, 2.15 / camera.aspect);
+    const fit = this.small
+      ? Math.max(1, 1.02 / camera.aspect + 0.55)
+      : Math.max(1.2, (this.width < 1200 ? 2.5 : 2.15) / camera.aspect);
     camera.position.copy(target).addScaledVector(tmp, fit);
     camera.lookAt(target);
     camera.updateMatrixWorld();
@@ -345,7 +402,7 @@ export class World {
     const mouse = this.uniforms.uMouse.value;
     hit.set(0, 99, 0);
     if (pointer.active && !this.calm) {
-      raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), this.camera);
+      raycaster.setFromCamera(this.pointerNdc.set(pointer.x, pointer.y), this.camera);
       if (overRiver) plane.setFromNormalAndCoplanarPoint(tmp.set(0, 1, 0), V(0, -4.1, 0));
       else plane.setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(tmp), this.target);
       if (!raycaster.ray.intersectPlane(plane, hit)) hit.set(0, 99, 0);
@@ -371,20 +428,22 @@ export class World {
     const t = this.clock - this.requestStart;
     if (t > 5.6) {
       this.requestStart = -1;
+      this.requestText = '';
       this.uniforms.uPulse.value = -9;
       this.options.onRequestEnd();
       return -1;
     }
     const [, text, label] = REQUEST_STEPS.filter(([at]) => t >= at).at(-1)!;
-    this.options.onLog(text);
+    if (text !== this.requestText) this.options.onLog((this.requestText = text));
     this.uniforms.uPulse.value = t < 2.6 ? (t / 2.6) * 1.05 : 1.05 - ((t - 2.6) / 2) * 1.1;
     return label;
   }
 
   private updateLabels(active: number): void {
     this.labels.forEach((el, i) => {
+      const width = this.labelWidths[i];
       const spot = this.tmp.copy(this.spots[i]).project(this.camera);
-      const x = clamp(((spot.x + 1) / 2) * this.width - el.offsetWidth / 2, 8, this.width - el.offsetWidth - 8);
+      const x = clamp(((spot.x + 1) / 2) * this.width - width / 2, 8, this.width - width - 8);
       el.style.transform = `translate(${x}px,${((1 - spot.y) / 2) * this.height}px)`;
       el.style.opacity = Math.abs(this.progress - LABELS[i][1]) < 0.1 ? '1' : '0';
       el.classList.toggle('on', i === active);
