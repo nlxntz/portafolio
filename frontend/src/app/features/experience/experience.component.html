@@ -1,14 +1,25 @@
 <canvas #canvas id="gl" [hidden]="failed()" aria-hidden="true"></canvas>
-<nav>
-  <a href="#inicio" aria-label="Nicolás Lintz, inicio"><b>Lintz</b></a>
-  <div>
-    <a href="#trayectoria">Trayectoria</a><a href="#formacion">Formación</a
-    ><a href="#proyectos" (click)="jump($event, '#proyectos')">Proyectos</a><a [href]="cv" target="_blank" rel="noopener">CV</a
-    ><a href="#contacto">Contacto</a>
+<nav aria-label="Principal">
+  <a href="#inicio" aria-label="Nicolás Lintz, inicio" (click)="jump($event, '#inicio')"><b>Lintz</b></a>
+  <a id="skip" class="btn" href="#proyectos" (click)="jump($event, '#proyectos')">Saltar a proyectos</a>
+  <button
+    id="menu-toggle"
+    type="button"
+    aria-controls="nav-links"
+    [attr.aria-expanded]="menuOpen()"
+    (click)="menuOpen.set(!menuOpen())"
+  >
+    {{ menuOpen() ? 'Cerrar' : 'Menú' }}
+  </button>
+  <div id="nav-links" [class.open]="menuOpen()">
+    @for (item of nav; track item.href) {
+      <a [href]="item.href" (click)="jump($event, item.href)">{{ item.label }}</a>
+    }
+    <a [href]="cv" target="_blank" rel="noopener">CV</a>
+    <a href="#contacto" (click)="jump($event, '#contacto')">Contacto</a>
   </div>
 </nav>
 
-<a id="skip" class="btn" href="#proyectos" (click)="jump($event, '#proyectos')">Saltar a proyectos</a>
 <main>
   <section class="s" id="inicio" data-k="0">
     <div class="in">
@@ -25,7 +36,7 @@
     </div>
   </section>
 
-  <section class="s" [class.dark]="!failed()" id="trayectoria" data-k="1">
+  <section class="s" id="trayectoria" data-k="1">
     <div class="in">
       <h2>Hospital Base de Valdivia</h2>
       <div class="job">
@@ -53,7 +64,7 @@
     </div>
   </section>
 
-  <section class="s" [class.dark]="!failed()" id="formacion" data-k="3">
+  <section class="s" id="formacion" data-k="3">
     <div class="in">
       <h2>Ingeniería en Informática</h2>
       <p class="when">INACAP Valdivia</p>
@@ -83,7 +94,7 @@
     </div>
   </section>
 
-  <section class="s" data-k="5" style="color: #fff">
+  <section class="s" data-k="5">
     <div class="in">
       <h2>Un menú que se pide solo</h2>
       <p>
@@ -188,13 +199,22 @@
         <a [href]="'mailto:' + email">{{ email }}</a>
       </p>
       <div class="acts">
-        <button class="hot" id="copy" type="button" (click)="copyEmail()">{{ copyLabel() }}</button
-        ><a class="btn line" target="_blank" rel="noopener" href="https://www.linkedin.com/in/nicolaslintzb">LinkedIn</a
+        <button class="hot" id="copy" type="button" (click)="copyEmail()">{{ copyLabel() }}</button><a
+          class="btn line"
+          target="_blank"
+          rel="noopener"
+          href="https://www.linkedin.com/in/nicolaslintzb"
+          >LinkedIn</a
         ><a class="btn line" target="_blank" rel="noopener" href="https://github.com/nlxntz">GitHub</a>
       </div>
     </div>
   </section>
 </main>
+
+<footer>
+  <p>© {{ year }} Nicolás Lintz. Valdivia, Chile.</p>
+  <p>Hecho con Angular y three.js.</p>
+</footer>
 
 <dialog #viewer id="big" (click)="viewer.close()">
   @if (enlarged(); as project) {
