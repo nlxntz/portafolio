@@ -5,7 +5,7 @@ import { COLORS, ColorName } from './palette';
  * shader can morph one into the next. Positions and colors go to two textures.
  *
  * Block `kind`: 0 still, 1 water, 2 rain, 2.6 light bar, 3..4 data flow,
- * 5 keyboard key, 6..7 RGB light (phase), 8..9 heartbeat line, 9.2 heart, 10+ screen pixel.
+ * 5 keyboard key, 6..7 RGB light (phase), 7.1 fan blade, 8..9 heartbeat line, 9.2 heart, 10+ screen pixel.
  */
 export const GRID_W = 120;
 export const GRID_H = 100;
@@ -258,7 +258,7 @@ const desk: Shape = ({ add, box, water }) => {
   box(X(0) + 0.5, Y - 1.6, Z(0) + 0.1, 47, 7, 1, g, 'nogal2');
   for (let i = 0; i < 17; i++)
     for (let k = 0; k < 6; k++)
-      add(X(25.7) + 0.09 + i * 0.178, Y + 0.24, Z(39.5) + k * 0.178, 0.15, k === 0 && i === 16 ? 'niebla' : 'gris', 5); // teclado
+      add(X(30) + 0.09 + i * 0.178, Y + 0.24, Z(39.5) + k * 0.178, 0.15, k === 0 && i === 16 ? 'niebla' : 'gris', 5); // teclado
   for (let i = 0; i < 4; i++)
     for (let k = 0; k < 6; k++)
       add(
@@ -269,7 +269,7 @@ const desk: Shape = ({ add, box, water }) => {
         (i === 0 || i === 3) && k > 2 ? 'copihue' : 'tinta'
       ); // mouse
   const mon = (cx: number, cy: number, cz: number, w: number, h: number, a: number, off: number) => {
-    const c = 0.165,
+    const c = 0.14,
       co = Math.cos(a),
       si = Math.sin(a),
       P = (u: number, v: number, d: number): [number, number, number] => [cx + u * co + d * si, cy + v, cz - u * si + d * co];
@@ -282,9 +282,10 @@ const desk: Shape = ({ add, box, water }) => {
     for (let i = 0; i < w - 4; i += 2)
       for (let j = 0; j < h - 4; j += 2) add(...P((i - (w - 6) / 2) * c, (j - (h - 6) / 2) * c, -0.24), c * 1.9, 'tinta');
   };
-  mon(X(45.5), Y + 2.75, Z(28), 28, 16, 0, 0);
-  mon(X(12), Y + 3.1, Z(31), 16, 28, 0.45, 448);
-  for (let i = 0; i < 22; i++) add(X(45.5) + (i - 10.5) * 0.17, Y + 4.35, Z(29), 0.17, 'grua', 2.6); // barra de luz
+  const mainX = -0.8;
+  mon(mainX, Y + 2.45, Z(28), 28, 16, 0, 0);
+  mon(-4.55, Y + 2.65, -0.4, 16, 28, 0.5, 448);
+  for (let i = 0; i < 22; i++) add(mainX + (i - 10.5) * 0.15, Y + 3.86, Z(29), 0.15, 'grua', 2.6); // barra de luz
   const seg = (a: number[], b: number[], n: number, w: number) => {
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
@@ -294,16 +295,16 @@ const desk: Shape = ({ add, box, water }) => {
   const B0 = [X(37), Y, Z(5)];
   seg(B0, [B0[0], Y + 2.4, B0[2]], 12, 0.26);
   seg([B0[0], Y + 2.4, B0[2]], [X(58), Y + 2.4, Z(7)], 10, 0.22);
-  seg([X(58), Y + 2.4, Z(7)], [X(45.5), Y + 2.75, Z(24)], 10, 0.22);
+  seg([X(58), Y + 2.4, Z(7)], [mainX, Y + 2.45, Z(24)], 10, 0.22);
   seg([B0[0], Y + 2.6, B0[2]], [X(20), Y + 2.7, Z(6)], 10, 0.22);
-  seg([X(20), Y + 2.7, Z(6)], [X(13), Y + 3.1, Z(27)], 10, 0.22); // brazo
+  seg([X(20), Y + 2.7, Z(6)], [-4.4, Y + 2.65, -0.75], 10, 0.22); // brazo
   // gabinete con vidrio al frente y al costado
-  const x0 = X(74),
+  const x0 = X(78.5),
     z0 = Z(2),
     w = 20,
     h = 20,
     d = 10,
-    e = 0.19;
+    e = 0.175;
   for (let i = 0; i < w; i++)
     for (let j = 0; j < h; j++)
       for (let k = 0; k < d; k++) {
@@ -311,8 +312,8 @@ const desk: Shape = ({ add, box, water }) => {
         if (k === 0 || i === 0 || j === h - 1 || j === 0 || edge)
           add(x0 + i * e, Y + 0.22 + j * e, z0 + k * e, e * 0.96, k === 0 && !edge ? 'hondo' : 'tinta');
       }
-  box(x0 + e, Y + 0.42, z0 + e, 15, 4, 8, e, 'tinta');
-  box(x0 + e * 1.5, Y + 1.55, z0 + e * 2, 13, 3, 5, e, (i, j, k) => (j === 1 && i > 8 ? 'copihue' : 'niebla')); // tarjeta de video
+  box(x0 + e, Y + 0.42, z0 + e, 12, 4, 8, e, 'tinta');
+  box(x0 + e * 1.5, Y + 1.55, z0 + e * 2, 11, 3, 5, e, (i, j, k) => (j === 1 && i > 6 ? 'copihue' : 'niebla')); // tarjeta de video
   box(x0 + e * 4, Y + 2.5, z0 + e * 2, 4, 4, 2, e, 'gris');
   const ring = (cx: number, cy: number, cz: number, R0: number, n: number, sideways = false) => {
     for (let a = 0; a < n; a++) {
@@ -323,12 +324,29 @@ const desk: Shape = ({ add, box, water }) => {
     }
   };
   ring(x0 + e * 5.5, Y + 2.78, z0 + e * 4, 0.3, 12);
-  for (let f = 0; f < 3; f++)
-    for (const q0 of [0.17, 0.33, 0.48]) ring(x0 + e * 16.6, Y + 0.85 + f * 1.1, z0 + e * 2.6, q0, (q0 * 42) | 0);
-  ring(x0 + e * 1.4, Y + 3.1, z0 + e * 5, 0.42, 18, true);
+  // Ventiladores: marco, aro de luz y aspas. El shader las gira y repite estos centros.
+  for (let f = 0; f < 3; f++) {
+    const cx = x0 + 2.64,
+      cy = Y + 0.74 + f * 0.9,
+      cz = z0 + e * 2.1;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) add(cx + i * 0.175, cy + j * 0.175, cz - 0.18, 0.172, 'tinta');
+    for (let a = 0; a < 32; a++) {
+      const t = (a / 32) * 6.2832;
+      add(cx + Math.cos(t) * 0.38, cy + Math.sin(t) * 0.38, cz, 0.085, 'tinta', 6 + ((a / 32 + f / 3) % 1) * 0.98);
+    }
+    for (let blade = 0; blade < 5; blade++)
+      for (let n = 0; n < 4; n++) {
+        const t = (blade / 5) * 6.2832 + n * 0.2,
+          radius = 0.11 + n * 0.06;
+        add(cx + Math.cos(t) * radius, cy + Math.sin(t) * radius, cz - 0.02, 0.07 + n * 0.01, 'gris', 7.1);
+      }
+    add(cx, cy, cz, 0.15, 'niebla');
+  }
+  ring(x0 + e * 1.4, Y + 2.92, z0 + e * 5, 0.42, 18, true);
   for (let m = 0; m < 2; m++)
-    for (let i = 0; i < 9; i++) add(x0 + e * (9 + m * 1.3), Y + 2.35 + i * 0.14, z0 + e * 2.4, 0.13, 'tinta', 6 + (i / 9) * 0.98);
-  for (const x of [23.5, 67]) {
+    for (let i = 0; i < 9; i++)
+      add(x0 + e * (9 + m * 1.3), Y + 2.35 + i * 0.115, z0 + e * 2.4, 0.13, 'tinta', 6 + (i / 9) * 0.98);
+  for (const x of [27, 69]) {
     box(X(x) - 0.2, Y + 0.2, Z(24), 4, 4, 3, 0.17, 'tinta');
     ring(X(x) + 0.05, Y + 0.46, Z(24) + 0.45, 0.2, 9);
   } // parlantes
